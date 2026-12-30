@@ -11,6 +11,7 @@ import { woff2BrowserPlugin } from "../scripts/woff2/woff2-vite-plugins";
 
 import { APP_ROUTES } from "./app_routes";
 import { MERMAID_CHUNKS_LIST_NAME } from "./data/cacheMermaidChunks";
+import { localProjectsPlugin } from "./localProjectsPlugin";
 
 import type { Plugin, Rollup } from "vite";
 
@@ -215,6 +216,8 @@ export default defineConfig(({ mode }) => {
       assetsInlineLimit: 0,
     },
     plugins: [
+      envVars.VITE_APP_OFFLINE !== "false" &&
+        localProjectsPlugin(process.env.EXCALIDRAW_PROJECTS_DIR),
       Sitemap({
         hostname: "https://excalidraw.com",
         outDir: "build",

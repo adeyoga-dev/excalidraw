@@ -1,0 +1,80 @@
+.excalidraw .projects-sidebar {
+  &__body {
+    min-height: 0;
+    overflow: auto;
+    padding: 0 0.75rem 0.75rem;
+  }
+
+  &__source {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: space-between;
+    align-items: center;
+    padding-block: 0.5rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--default-border-color);
+    font-size: 0.75rem;
+  }
+
+  &__tree {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    .projects-sidebar__tree {
+      margin-inline-start: 0.5rem;
+      padding-inline-start: 0.45rem;
+      border-inline-start: 1px solid var(--default-border-color);
+    }
+
+    summary,
+    button {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 0.4rem;
+      border-radius: var(--border-radius-md);
+      overflow-wrap: anywhere;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    summary {
+      font-weight: 600;
+    }
+
+    button {
+      text-align: start;
+      padding-inline-start: 1.1rem;
+    }
+  }
+
+  &__tree button,
+  &__source button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  &__source button {
+    color: var(--color-primary);
+  }
+
+  &__tree summary:hover,
+  &__tree button:hover {
+    background: var(--button-hover-bg);
+  }
+
+  &__tree button:disabled,
+  &__source button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  &__status {
+    margin: 0.5rem 0.4rem;
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+}

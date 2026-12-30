@@ -150,6 +150,7 @@ import "./index.scss";
 
 import { ExcalidrawPlusPromoBanner } from "./components/ExcalidrawPlusPromoBanner";
 import { AppSidebar } from "./components/AppSidebar";
+import { ProjectsSidebar } from "./components/ProjectsSidebar";
 
 import type { CollabAPI } from "./collab/Collab";
 
@@ -1143,7 +1144,7 @@ const ExcalidrawWrapper = () => {
           />
         )}
 
-        {!isOfflineApp && <AppSidebar />}
+        {isOfflineApp ? <ProjectsSidebar /> : <AppSidebar />}
 
         {errorMessage && (
           <ErrorDialog onClose={() => setErrorMessage("")}>

@@ -20,7 +20,7 @@ import {
   saveAs,
 } from "../components/icons";
 import { loadFromJSON, saveAsJSON } from "../data";
-import { isImageFileHandle } from "../data/blob";
+import { isImageFileHandle, loadFromBlob } from "../data/blob";
 import { nativeFileSystemSupported } from "../data/filesystem";
 
 import { resaveAsImageWithScene } from "../data/resave";
@@ -425,13 +425,13 @@ const canLoadScene = (
   app: AppClassProperties,
 ) => !!app.props.UIOptions.canvasActions.loadScene && !appState.viewModeEnabled;
 
-export const actionLoadScene = register({
+export const actionLoadScene = register<Blob | null>({
   name: "loadScene",
   label: "buttons.load",
   icon: LoadIcon,
   trackEvent: { category: "export" },
   predicate: (elements, appState, props, app) => canLoadScene(appState, app),
-  perform: async (_elements, _appState, _, app) => {
+  perform: async (_elements, _appState, blob, app) => {
     // the file replaces the scene, so ask first unless the canvas is empty
     // (whichever way the action was run: menu, shortcut, command palette)
     if (
@@ -465,7 +465,9 @@ export const actionLoadScene = register({
         elements: loadedElements,
         appState: loadedAppState,
         files,
-      } = await loadFromJSON(appState, elements);
+      } = await (blob
+        ? loadFromBlob(blob, appState, elements)
+        : loadFromJSON(appState, elements));
       return {
         elements: loadedElements,
         appState: loadedAppState,
