@@ -1266,9 +1266,12 @@ export type CanvasActions = Partial<{
 
 export type UIOptions = Partial<{
   dockedSidebarBreakpoint: number;
+  /** Show the online library catalog and publishing controls. Defaults to true. */
+  libraryOnline: boolean;
   canvasActions: CanvasActions;
   tools: {
     image: boolean;
+    embeddable?: boolean;
   };
   /**
    * Optionally control the editor form factor and desktop UI mode from the host app.

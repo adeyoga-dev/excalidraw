@@ -677,6 +677,8 @@ const persistLibraryUpdate = async (
 export const useHandleLibrary = (
   opts: {
     excalidrawAPI: ExcalidrawImperativeAPI | null;
+    /** Set to false to load libraries only from local files and storage. */
+    allowLibraryUrlImport?: boolean;
     /**
      * Return `true` if the library install url should be allowed.
      * If not supplied, only the excalidraw.com base domain is allowed.
@@ -778,6 +780,9 @@ export const useHandleLibrary = (
       }
     };
     const onHashChange = (event: HashChangeEvent) => {
+      if (optsRef.current.allowLibraryUrlImport === false) {
+        return;
+      }
       event.preventDefault();
       const libraryUrlTokens = parseLibraryTokensFromUrl();
       if (libraryUrlTokens) {
@@ -798,7 +803,7 @@ export const useHandleLibrary = (
 
     const libraryUrlTokens = parseLibraryTokensFromUrl();
 
-    if (libraryUrlTokens) {
+    if (optsRef.current.allowLibraryUrlImport !== false && libraryUrlTokens) {
       importLibraryFromURL(libraryUrlTokens);
     }
 

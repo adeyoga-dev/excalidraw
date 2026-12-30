@@ -451,6 +451,7 @@ export default defineConfig(({ mode }) => {
       }),
       createHtmlPlugin({
         minify: true,
+        inject: { data: { offlineApp: envVars.VITE_APP_OFFLINE !== "false" } },
       }),
     ],
     publicDir: "../public",

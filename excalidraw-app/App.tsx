@@ -93,6 +93,7 @@ import {
   SYNC_BROWSER_TABS_TIMEOUT,
 } from "./app_constants";
 import { APP_ROUTES } from "./app_routes";
+import { isOfflineApp } from "./offline";
 import Collab, {
   collabAPIAtom,
   isCollaboratingAtom,
@@ -248,6 +249,10 @@ const initializeScene = async (opts: {
     appState: restoreAppState(localDataState?.appState, null),
   };
 
+  if (isOfflineApp) {
+    return { scene, isExternalScene: false };
+  }
+
   let roomLinkData = getCollaborationLinkData(window.location.href);
   const isExternalScene = !!(id || jsonBackendMatch || roomLinkData);
   if (isExternalScene) {
@@ -377,7 +382,7 @@ const ExcalidrawWrapper = () => {
   const excalidrawAPI = useExcalidrawAPI();
 
   const [errorMessage, setErrorMessage] = useState("");
-  const isCollabDisabled = isRunningInIframe();
+  const isCollabDisabled = isOfflineApp || isRunningInIframe();
 
   const { editorTheme, appTheme, setAppTheme } = useHandleAppTheme();
 
@@ -399,6 +404,9 @@ const ExcalidrawWrapper = () => {
   const debugCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    if (isOfflineApp) {
+      return;
+    }
     trackEvent("load", "frame", getFrame());
     // Delayed so that the app has a time to load the latest SW
     setTimeout(() => {
@@ -409,7 +417,7 @@ const ExcalidrawWrapper = () => {
   const [, setShareDialogState] = useAtom(shareDialogStateAtom);
   const [collabAPI] = useAtom(collabAPIAtom);
   const [isCollaborating] = useAtomWithInitialValue(isCollaboratingAtom, () => {
-    return isCollaborationLink(window.location.href);
+    return !isCollabDisabled && isCollaborationLink(window.location.href);
   });
   const collabError = useAtomValue(collabErrorIndicatorAtom);
   const userToFollow = useAtomValue(userToFollowAtom);
@@ -446,6 +454,7 @@ const ExcalidrawWrapper = () => {
 
   useHandleLibrary({
     excalidrawAPI,
+    allowLibraryUrlImport: !isOfflineApp,
     adapter: LibraryIndexedDBAdapter,
     // TODO maybe remove this in several months (shipped: 24-03-11)
     migrationAdapter: LibraryLocalStorageMigrationAdapter,
@@ -471,7 +480,7 @@ const ExcalidrawWrapper = () => {
   // ?collaborators=<N> — populate the canvas with N static fake
   // collaborators for exercising avatar/UserList UI without a real
   // collab room
-  useSimulatedCollaborators(excalidrawAPI);
+  useSimulatedCollaborators(isOfflineApp ? null : excalidrawAPI);
 
   // ---------------------------------------------------------------------------
   // Hoisted loadImages
@@ -677,7 +686,9 @@ const ExcalidrawWrapper = () => {
       }
     };
 
-    window.addEventListener(EVENT.HASHCHANGE, onHashChange, false);
+    if (!isOfflineApp) {
+      window.addEventListener(EVENT.HASHCHANGE, onHashChange, false);
+    }
     window.addEventListener(EVENT.UNLOAD, onUnload, false);
     window.addEventListener(EVENT.BLUR, visibilityChange, false);
     document.addEventListener(EVENT.VISIBILITY_CHANGE, visibilityChange, false);
@@ -962,7 +973,9 @@ const ExcalidrawWrapper = () => {
       })}
     >
       <Excalidraw
-        fontProviders={fontProviders}
+        fontProviders={isOfflineApp ? undefined : fontProviders}
+        aiEnabled={!isOfflineApp}
+        validateEmbeddable={isOfflineApp ? false : undefined}
         viewportStatusFrame={viewportStatusFrame}
         userToFollow={userToFollow}
         onChange={onChange}
@@ -971,35 +984,39 @@ const ExcalidrawWrapper = () => {
         isCollaborating={isCollaborating}
         onPointerUpdate={collabAPI?.onPointerUpdate}
         UIOptions={{
+          libraryOnline: !isOfflineApp,
+          tools: isOfflineApp ? { image: true, embeddable: false } : undefined,
           canvasActions: {
             toggleTheme: true,
-            export: {
-              onExportToBackend,
-              renderCustomUI: excalidrawAPI
-                ? (elements, appState, files) => {
-                    return (
-                      <ExportToExcalidrawPlus
-                        elements={elements}
-                        appState={appState}
-                        files={files}
-                        name={excalidrawAPI.getName()}
-                        onError={(error) => {
-                          excalidrawAPI?.updateScene({
-                            appState: {
-                              errorMessage: error.message,
-                            },
-                          });
-                        }}
-                        onSuccess={() => {
-                          excalidrawAPI.updateScene({
-                            appState: { openDialog: null },
-                          });
-                        }}
-                      />
-                    );
-                  }
-                : undefined,
-            },
+            export: isOfflineApp
+              ? {}
+              : {
+                  onExportToBackend,
+                  renderCustomUI: excalidrawAPI
+                    ? (elements, appState, files) => {
+                        return (
+                          <ExportToExcalidrawPlus
+                            elements={elements}
+                            appState={appState}
+                            files={files}
+                            name={excalidrawAPI.getName()}
+                            onError={(error) => {
+                              excalidrawAPI?.updateScene({
+                                appState: {
+                                  errorMessage: error.message,
+                                },
+                              });
+                            }}
+                            onSuccess={() => {
+                              excalidrawAPI.updateScene({
+                                appState: { openDialog: null },
+                              });
+                            }}
+                          />
+                        );
+                      }
+                    : undefined,
+                },
           },
         }}
         langCode={langCode}
@@ -1064,7 +1081,7 @@ const ExcalidrawWrapper = () => {
         <OverwriteConfirmDialog>
           <OverwriteConfirmDialog.Actions.ExportToImage />
           <OverwriteConfirmDialog.Actions.SaveToDisk />
-          {excalidrawAPI && (
+          {!isOfflineApp && excalidrawAPI && (
             <OverwriteConfirmDialog.Action
               title={t("overwriteConfirm.action.excalidrawPlus.title")}
               actionLabel={t("overwriteConfirm.action.excalidrawPlus.button")}
@@ -1082,9 +1099,10 @@ const ExcalidrawWrapper = () => {
           )}
         </OverwriteConfirmDialog>
         <AppFooter onChange={() => excalidrawAPI?.refresh()} />
-        {excalidrawAPI && <AIComponents excalidrawAPI={excalidrawAPI} />}
-
-        <TTDDialogTrigger />
+        {!isOfflineApp && excalidrawAPI && (
+          <AIComponents excalidrawAPI={excalidrawAPI} />
+        )}
+        {!isOfflineApp && <TTDDialogTrigger />}
         {isCollaborating && isOffline && (
           <div className="alertalert--warning">
             {t("alerts.collabOfflineWarning")}
@@ -1106,24 +1124,26 @@ const ExcalidrawWrapper = () => {
           <Collab excalidrawAPI={excalidrawAPI} />
         )}
 
-        <ShareDialog
-          collabAPI={collabAPI}
-          onExportToBackend={async () => {
-            if (excalidrawAPI) {
-              try {
-                await onExportToBackend(
-                  excalidrawAPI.getSceneElements(),
-                  excalidrawAPI.getAppState(),
-                  excalidrawAPI.getFiles(),
-                );
-              } catch (error: any) {
-                setErrorMessage(error.message);
+        {!isOfflineApp && (
+          <ShareDialog
+            collabAPI={collabAPI}
+            onExportToBackend={async () => {
+              if (excalidrawAPI) {
+                try {
+                  await onExportToBackend(
+                    excalidrawAPI.getSceneElements(),
+                    excalidrawAPI.getAppState(),
+                    excalidrawAPI.getFiles(),
+                  );
+                } catch (error: any) {
+                  setErrorMessage(error.message);
+                }
               }
-            }
-          }}
-        />
+            }}
+          />
+        )}
 
-        <AppSidebar />
+        {!isOfflineApp && <AppSidebar />}
 
         {errorMessage && (
           <ErrorDialog onClose={() => setErrorMessage("")}>
@@ -1133,169 +1153,183 @@ const ExcalidrawWrapper = () => {
 
         <CommandPalette
           customCommandPaletteItems={[
-            {
-              label: t("labels.liveCollaboration"),
-              category: DEFAULT_CATEGORIES.app,
-              predicate: isCollabAvailable,
-              keywords: [
-                "team",
-                "multiplayer",
-                "share",
-                "public",
-                "session",
-                "invite",
-              ],
-              icon: usersIcon,
-              perform: () => {
-                setShareDialogState({
-                  isOpen: true,
-                  type: "collaborationOnly",
-                });
-              },
-            },
-            {
-              label: t("roomDialog.button_stopSession"),
-              category: DEFAULT_CATEGORIES.app,
-              predicate: () => !!collabAPI?.isCollaborating(),
-              keywords: [
-                "stop",
-                "session",
-                "end",
-                "leave",
-                "close",
-                "exit",
-                "collaboration",
-              ],
-              perform: () => {
-                if (collabAPI) {
-                  collabAPI.stopCollaboration();
-                  if (!collabAPI.isCollaborating()) {
-                    setShareDialogState({ isOpen: false });
-                  }
-                }
-              },
-            },
-            {
-              label: t("labels.share"),
-              category: DEFAULT_CATEGORIES.app,
-              predicate: isCollabAvailable,
-              icon: share,
-              keywords: [
-                "link",
-                "shareable",
-                "readonly",
-                "export",
-                "publish",
-                "snapshot",
-                "url",
-                "collaborate",
-                "invite",
-              ],
-              perform: async () => {
-                setShareDialogState({ isOpen: true, type: "share" });
-              },
-            },
-            {
-              label: "GitHub",
-              icon: GithubIcon,
-              category: DEFAULT_CATEGORIES.links,
-              predicate: true,
-              keywords: [
-                "issues",
-                "bugs",
-                "requests",
-                "report",
-                "features",
-                "social",
-                "community",
-              ],
-              perform: () => {
-                window.open(
-                  "https://github.com/excalidraw/excalidraw",
-                  "_blank",
-                  "noopener noreferrer",
-                );
-              },
-            },
-            {
-              label: t("labels.followUs"),
-              icon: XBrandIcon,
-              category: DEFAULT_CATEGORIES.links,
-              predicate: true,
-              keywords: ["twitter", "contact", "social", "community"],
-              perform: () => {
-                window.open(
-                  "https://x.com/excalidraw",
-                  "_blank",
-                  "noopener noreferrer",
-                );
-              },
-            },
-            {
-              label: t("labels.discordChat"),
-              category: DEFAULT_CATEGORIES.links,
-              predicate: true,
-              icon: DiscordIcon,
-              keywords: [
-                "chat",
-                "talk",
-                "contact",
-                "bugs",
-                "requests",
-                "report",
-                "feedback",
-                "suggestions",
-                "social",
-                "community",
-              ],
-              perform: () => {
-                window.open(
-                  "https://discord.gg/UexuTaE",
-                  "_blank",
-                  "noopener noreferrer",
-                );
-              },
-            },
-            {
-              label: "YouTube",
-              icon: youtubeIcon,
-              category: DEFAULT_CATEGORIES.links,
-              predicate: true,
-              keywords: ["features", "tutorials", "howto", "help", "community"],
-              perform: () => {
-                window.open(
-                  "https://youtube.com/@excalidraw",
-                  "_blank",
-                  "noopener noreferrer",
-                );
-              },
-            },
-            ...(isExcalidrawPlusSignedUser
-              ? [
+            ...(!isOfflineApp
+              ? ([
                   {
-                    ...ExcalidrawPlusAppCommand,
-                    label: "Sign in / Go to Excalidraw+",
+                    label: t("labels.liveCollaboration"),
+                    category: DEFAULT_CATEGORIES.app,
+                    predicate: isCollabAvailable,
+                    keywords: [
+                      "team",
+                      "multiplayer",
+                      "share",
+                      "public",
+                      "session",
+                      "invite",
+                    ],
+                    icon: usersIcon,
+                    perform: () => {
+                      setShareDialogState({
+                        isOpen: true,
+                        type: "collaborationOnly",
+                      });
+                    },
                   },
-                ]
-              : [ExcalidrawPlusCommand, ExcalidrawPlusAppCommand]),
+                  {
+                    label: t("roomDialog.button_stopSession"),
+                    category: DEFAULT_CATEGORIES.app,
+                    predicate: () => !!collabAPI?.isCollaborating(),
+                    keywords: [
+                      "stop",
+                      "session",
+                      "end",
+                      "leave",
+                      "close",
+                      "exit",
+                      "collaboration",
+                    ],
+                    perform: () => {
+                      if (collabAPI) {
+                        collabAPI.stopCollaboration();
+                        if (!collabAPI.isCollaborating()) {
+                          setShareDialogState({ isOpen: false });
+                        }
+                      }
+                    },
+                  },
+                  {
+                    label: t("labels.share"),
+                    category: DEFAULT_CATEGORIES.app,
+                    predicate: isCollabAvailable,
+                    icon: share,
+                    keywords: [
+                      "link",
+                      "shareable",
+                      "readonly",
+                      "export",
+                      "publish",
+                      "snapshot",
+                      "url",
+                      "collaborate",
+                      "invite",
+                    ],
+                    perform: async () => {
+                      setShareDialogState({ isOpen: true, type: "share" });
+                    },
+                  },
+                  {
+                    label: "GitHub",
+                    icon: GithubIcon,
+                    category: DEFAULT_CATEGORIES.links,
+                    predicate: true,
+                    keywords: [
+                      "issues",
+                      "bugs",
+                      "requests",
+                      "report",
+                      "features",
+                      "social",
+                      "community",
+                    ],
+                    perform: () => {
+                      window.open(
+                        "https://github.com/excalidraw/excalidraw",
+                        "_blank",
+                        "noopener noreferrer",
+                      );
+                    },
+                  },
+                  {
+                    label: t("labels.followUs"),
+                    icon: XBrandIcon,
+                    category: DEFAULT_CATEGORIES.links,
+                    predicate: true,
+                    keywords: ["twitter", "contact", "social", "community"],
+                    perform: () => {
+                      window.open(
+                        "https://x.com/excalidraw",
+                        "_blank",
+                        "noopener noreferrer",
+                      );
+                    },
+                  },
+                  {
+                    label: t("labels.discordChat"),
+                    category: DEFAULT_CATEGORIES.links,
+                    predicate: true,
+                    icon: DiscordIcon,
+                    keywords: [
+                      "chat",
+                      "talk",
+                      "contact",
+                      "bugs",
+                      "requests",
+                      "report",
+                      "feedback",
+                      "suggestions",
+                      "social",
+                      "community",
+                    ],
+                    perform: () => {
+                      window.open(
+                        "https://discord.gg/UexuTaE",
+                        "_blank",
+                        "noopener noreferrer",
+                      );
+                    },
+                  },
+                  {
+                    label: "YouTube",
+                    icon: youtubeIcon,
+                    category: DEFAULT_CATEGORIES.links,
+                    predicate: true,
+                    keywords: [
+                      "features",
+                      "tutorials",
+                      "howto",
+                      "help",
+                      "community",
+                    ],
+                    perform: () => {
+                      window.open(
+                        "https://youtube.com/@excalidraw",
+                        "_blank",
+                        "noopener noreferrer",
+                      );
+                    },
+                  },
+                  ...(isExcalidrawPlusSignedUser
+                    ? [
+                        {
+                          ...ExcalidrawPlusAppCommand,
+                          label: "Sign in / Go to Excalidraw+",
+                        },
+                      ]
+                    : [ExcalidrawPlusCommand, ExcalidrawPlusAppCommand]),
 
-            {
-              label: t("overwriteConfirm.action.excalidrawPlus.button"),
-              category: DEFAULT_CATEGORIES.export,
-              icon: exportToPlus,
-              predicate: true,
-              keywords: ["plus", "export", "save", "backup"],
-              perform: () => {
-                if (excalidrawAPI) {
-                  exportToExcalidrawPlus(
-                    excalidrawAPI.getSceneElements(),
-                    excalidrawAPI.getAppState(),
-                    excalidrawAPI.getFiles(),
-                    excalidrawAPI.getName(),
-                  );
-                }
-              },
-            },
+                  {
+                    label: t("overwriteConfirm.action.excalidrawPlus.button"),
+                    category: DEFAULT_CATEGORIES.export,
+                    icon: exportToPlus,
+                    predicate: true,
+                    keywords: ["plus", "export", "save", "backup"],
+                    perform: () => {
+                      if (excalidrawAPI) {
+                        exportToExcalidrawPlus(
+                          excalidrawAPI.getSceneElements(),
+                          excalidrawAPI.getAppState(),
+                          excalidrawAPI.getFiles(),
+                          excalidrawAPI.getName(),
+                        );
+                      }
+                    },
+                  },
+                ] as NonNullable<
+                  React.ComponentProps<
+                    typeof CommandPalette
+                  >["customCommandPaletteItems"]
+                >)
+              : []),
             {
               label: t("labels.installPWA"),
               category: DEFAULT_CATEGORIES.app,
@@ -1327,6 +1361,7 @@ const ExcalidrawWrapper = () => {
 
 const ExcalidrawApp = () => {
   const isCloudExportWindow =
+    !isOfflineApp &&
     window.location.pathname === APP_ROUTES.excalidrawPlusExport;
   if (isCloudExportWindow) {
     return <ExcalidrawPlusIframeExport />;

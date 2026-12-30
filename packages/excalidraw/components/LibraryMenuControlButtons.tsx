@@ -1,5 +1,6 @@
 import clsx from "clsx";
 
+import { useAppProps } from "./App.context";
 import LibraryMenuBrowseButton from "./LibraryMenuBrowseButton";
 
 import type { ExcalidrawProps, UIAppState } from "../types";
@@ -19,16 +20,24 @@ export const LibraryMenuControlButtons = ({
   children?: React.ReactNode;
   className?: string;
 }) => {
+  const { UIOptions } = useAppProps();
+  const showBrowseButton = UIOptions.libraryOnline !== false;
+  if (!showBrowseButton && !children) {
+    return null;
+  }
+
   return (
     <div
       className={clsx("library-menu-control-buttons", className)}
       style={style}
     >
-      <LibraryMenuBrowseButton
-        id={id}
-        libraryReturnUrl={libraryReturnUrl}
-        theme={theme}
-      />
+      {showBrowseButton && (
+        <LibraryMenuBrowseButton
+          id={id}
+          libraryReturnUrl={libraryReturnUrl}
+          theme={theme}
+        />
+      )}
       {children}
     </div>
   );

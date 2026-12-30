@@ -306,15 +306,17 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
               {t("toolBar.frame")}
             </DropdownMenu.Item>
           )}
-          <DropdownMenu.Item
-            onSelect={() => app.setActiveTool({ type: "embeddable" })}
-            icon={EmbedIcon}
-            data-testid="toolbar-embeddable"
-            selected={embeddableToolSelected}
-            disabled={isToolButtonDisabled(app, "embeddable")}
-          >
-            {t("toolBar.embeddable")}
-          </DropdownMenu.Item>
+          {app.props.UIOptions.tools?.embeddable !== false && (
+            <DropdownMenu.Item
+              onSelect={() => app.setActiveTool({ type: "embeddable" })}
+              icon={EmbedIcon}
+              data-testid="toolbar-embeddable"
+              selected={embeddableToolSelected}
+              disabled={isToolButtonDisabled(app, "embeddable")}
+            >
+              {t("toolBar.embeddable")}
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Item
             onSelect={() => app.setActiveTool({ type: "autoshape" })}
             icon={drawShapeToolIcon}
