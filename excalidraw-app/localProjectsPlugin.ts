@@ -1,6 +1,6 @@
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
-import { homedir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { LOCAL_PROJECTS_API } from "./data/localProjects";
 
@@ -58,7 +58,7 @@ const scanProjects = async (
 };
 
 export const localProjectsPlugin = (
-  projectRoot = path.join(homedir(), "Documents", "Excalidraw"),
+  projectRoot = fileURLToPath(new URL("../../project", import.meta.url)),
 ): Plugin => {
   const serve: Connect.NextHandleFunction = async (request, response, next) => {
     const pathname = request.url?.split("?", 1)[0];
@@ -132,7 +132,7 @@ export const localProjectsPlugin = (
           JSON.stringify({
             error:
               url.pathname === LOCAL_PROJECTS_API
-                ? "The Documents/Excalidraw folder was not found."
+                ? "The project folder was not found."
                 : "Diagram not found. Refresh the project list.",
           }),
         );

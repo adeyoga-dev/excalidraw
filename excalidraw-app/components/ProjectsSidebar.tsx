@@ -131,7 +131,7 @@ const ProjectsList = () => {
   return (
     <div className="projects-sidebar__body">
       <div className="projects-sidebar__source">
-        <span>Documents / Excalidraw</span>
+        <span>../project</span>
         <button
           type="button"
           disabled={status === "loading"}
