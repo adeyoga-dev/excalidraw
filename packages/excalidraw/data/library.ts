@@ -7,17 +7,24 @@ import {
   EVENT,
   DEFAULT_SIDEBAR,
   LIBRARY_SIDEBAR_TAB,
+  LIBRARY_DISABLED_TYPES,
   arrayToMap,
   cloneJSON,
   preventUnload,
   promiseTry,
+  randomId,
   resolvablePromise,
   toValidURL,
   Queue,
   Emitter,
 } from "@excalidraw/common";
 
-import { hashElementsVersion, hashString } from "@excalidraw/element";
+import {
+  deepCopyElement,
+  hashElementsVersion,
+  hashString,
+  isInitializedImageElement,
+} from "@excalidraw/element";
 
 import { getCommonBoundingBox } from "@excalidraw/element";
 
@@ -32,17 +39,46 @@ import { libraryItemSvgsCache } from "../hooks/useLibraryItemSvg";
 import { t } from "../i18n";
 
 import { loadLibraryFromBlob } from "./blob";
+import { getLibraryImageFiles } from "./libraryImages";
 import { restoreLibraryItems } from "./restore";
 
 import type App from "../components/App";
 
 import type {
+  BinaryFiles,
   LibraryItems,
   LibraryItem,
   ExcalidrawImperativeAPI,
   LibraryItemsSource,
   LibraryItems_anyVersion,
 } from "../types";
+
+export const createLibraryItem = (
+  elements: LibraryItem["elements"],
+  sceneFiles: BinaryFiles,
+): LibraryItem => {
+  const files = getLibraryImageFiles(elements, sceneFiles);
+  for (const element of elements) {
+    if (
+      element.type === "image" &&
+      (!isInitializedImageElement(element) || !files?.[element.fileId])
+    ) {
+      throw new Error(t("errors.libraryImageNotReady"));
+    }
+  }
+  for (const type of LIBRARY_DISABLED_TYPES) {
+    if (elements.some((element) => element.type === type)) {
+      throw new Error(t(`errors.libraryElementTypeError.${type}`));
+    }
+  }
+  return {
+    id: randomId(),
+    status: "unpublished",
+    elements: elements.map(deepCopyElement),
+    created: Date.now(),
+    ...(files && { files }),
+  };
+};
 
 /**
  * format: hostname or hostname/pathname

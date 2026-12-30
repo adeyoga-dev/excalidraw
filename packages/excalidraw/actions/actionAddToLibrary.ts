@@ -1,9 +1,7 @@
-import { LIBRARY_DISABLED_TYPES, randomId } from "@excalidraw/common";
-import { deepCopyElement } from "@excalidraw/element";
-
 import { CaptureUpdateAction } from "@excalidraw/history";
 
 import { LibraryIcon } from "../components/icons";
+import { createLibraryItem } from "../data/library";
 import { t } from "../i18n";
 
 import { register } from "./register";
@@ -12,56 +10,35 @@ export const actionAddToLibrary = register({
   name: "addToLibrary",
   icon: LibraryIcon,
   trackEvent: { category: "element" },
-  perform: (elements, appState, _, app) => {
+  perform: async (_elements, appState, _, app) => {
     const selectedElements = app.scene.getSelectedElements({
       selectedElementIds: appState.selectedElementIds,
       includeBoundTextElement: true,
       includeElementsInFrames: true,
     });
 
-    for (const type of LIBRARY_DISABLED_TYPES) {
-      if (selectedElements.some((element) => element.type === type)) {
-        return {
-          captureUpdate: CaptureUpdateAction.EVENTUALLY,
-          appState: {
-            ...appState,
-            errorMessage: t(`errors.libraryElementTypeError.${type}`),
-          },
-        };
-      }
+    try {
+      const item = createLibraryItem(selectedElements, app.files);
+      await app.library.setLibrary((items) => [item, ...items]);
+      return {
+        captureUpdate: CaptureUpdateAction.EVENTUALLY,
+        appState: {
+          ...appState,
+          toast: { message: t("toast.addedToLibrary") },
+        },
+      };
+    } catch (error) {
+      return {
+        captureUpdate: CaptureUpdateAction.EVENTUALLY,
+        appState: {
+          ...appState,
+          errorMessage:
+            error instanceof Error
+              ? error.message
+              : t("alerts.errorAddingToLibrary"),
+        },
+      };
     }
-
-    return app.library
-      .getLatestLibrary()
-      .then((items) => {
-        return app.library.setLibrary([
-          {
-            id: randomId(),
-            status: "unpublished",
-            elements: selectedElements.map(deepCopyElement),
-            created: Date.now(),
-          },
-          ...items,
-        ]);
-      })
-      .then(() => {
-        return {
-          captureUpdate: CaptureUpdateAction.EVENTUALLY,
-          appState: {
-            ...appState,
-            toast: { message: t("toast.addedToLibrary") },
-          },
-        };
-      })
-      .catch((error) => {
-        return {
-          captureUpdate: CaptureUpdateAction.EVENTUALLY,
-          appState: {
-            ...appState,
-            errorMessage: error.message,
-          },
-        };
-      });
   },
   label: "labels.addToLibrary",
 });

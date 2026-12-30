@@ -271,6 +271,7 @@ import {
 import { exportCanvas, loadFromBlob } from "../data";
 import { toByteString } from "../data/encode";
 import Library, { distributeLibraryItemsOnSquareGrid } from "../data/library";
+import { getLibraryItemsFiles } from "../data/libraryImages";
 import { restoreAppState, restoreElements } from "../data/restore";
 import { getCenter, getDistance } from "../gesture";
 import {
@@ -2841,11 +2842,14 @@ class App extends React.Component<AppProps, AppState> {
     return this.scene.getNonDeletedElements();
   };
 
-  public onInsertElements = (elements: readonly ExcalidrawElement[]) => {
+  public onInsertElements = (
+    elements: readonly ExcalidrawElement[],
+    files: BinaryFiles | null = null,
+  ) => {
     this.addElementsFromPasteOrLibrary({
       elements,
       position: "center",
-      files: null,
+      files,
     });
   };
 
@@ -11122,7 +11126,7 @@ class App extends React.Component<AppProps, AppState> {
           this.addElementsFromPasteOrLibrary({
             elements: distributeLibraryItemsOnSquareGrid(libraryItems),
             position: event,
-            files: null,
+            files: getLibraryItemsFiles(libraryItems),
           });
         }
       } catch (error: any) {

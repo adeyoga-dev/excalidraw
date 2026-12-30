@@ -63,6 +63,7 @@ export default function LibraryMenuItems({
   onAddToLibrary,
   onInsertLibraryItems,
   pendingElements,
+  pendingFiles,
   theme,
   id,
   libraryReturnUrl,
@@ -72,6 +73,7 @@ export default function LibraryMenuItems({
   isLoading: boolean;
   libraryItems: LibraryItems;
   pendingElements: LibraryItem["elements"];
+  pendingFiles?: LibraryItem["files"];
   onInsertLibraryItems: (libraryItems: LibraryItems) => void;
   onAddToLibrary: (elements: LibraryItem["elements"]) => void;
   libraryReturnUrl: ExcalidrawProps["libraryReturnUrl"];
@@ -289,7 +291,9 @@ export default function LibraryMenuItems({
           {pendingElements.length > 0 && (
             <LibraryMenuSection
               itemsRenderedPerBatch={itemsRenderedPerBatch}
-              items={[{ id: null, elements: pendingElements }]}
+              items={[
+                { id: null, elements: pendingElements, files: pendingFiles },
+              ]}
               onItemSelectToggle={onItemSelectToggle}
               onItemDrag={onItemDrag}
               onClick={onAddToLibraryClick}

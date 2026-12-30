@@ -556,6 +556,8 @@ export type LibraryItem = {
   id: string;
   status: "published" | "unpublished";
   elements: readonly NonDeleted<ExcalidrawElement>[];
+  /** Image data referenced by this item, stored with the library. */
+  files?: BinaryFiles;
   /** timestamp in epoch (ms) */
   created: number;
   name?: string;

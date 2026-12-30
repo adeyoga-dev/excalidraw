@@ -120,6 +120,8 @@ import {
 
 import { updateActiveTool } from "../appState";
 
+import { getLibraryImageFiles } from "./libraryImages";
+
 import type { AppState, BinaryFiles, LibraryItem } from "../types";
 import type { ImportedDataState, LegacyAppState } from "./types";
 
@@ -1432,11 +1434,17 @@ export const restoreAppState = (
   };
 };
 
-const restoreLibraryItem = (libraryItem: LibraryItem): LibraryItem | null => {
+const restoreLibraryItem = ({
+  files: sourceFiles,
+  ...libraryItem
+}: LibraryItem): LibraryItem | null => {
   const elements = getNonDeletedElements(
     restoreElements(libraryItem.elements, null),
   );
-  return elements.length ? { ...libraryItem, elements } : null;
+  const files = getLibraryImageFiles(elements, sourceFiles);
+  return elements.length
+    ? { ...libraryItem, elements, ...(files && { files }) }
+    : null;
 };
 
 export const restoreLibraryItems = (

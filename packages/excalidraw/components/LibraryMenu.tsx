@@ -8,8 +8,6 @@ import React, {
 } from "react";
 
 import {
-  LIBRARY_DISABLED_TYPES,
-  randomId,
   isShallowEqual,
   KEYS,
   isWritableElement,
@@ -26,9 +24,11 @@ import type {
 import { trackEvent } from "../analytics";
 import { useUIAppState } from "../context/ui-appState";
 import {
+  createLibraryItem,
   distributeLibraryItemsOnSquareGrid,
   libraryItemsAtom,
 } from "../data/library";
+import { getLibraryItemsFiles } from "../data/libraryImages";
 import { useAtom } from "../editor-jotai";
 import { t } from "../i18n";
 
@@ -47,6 +47,7 @@ import Spinner from "./Spinner";
 import "./LibraryMenu.scss";
 
 import type {
+  BinaryFiles,
   LibraryItems,
   LibraryItem,
   ExcalidrawProps,
@@ -63,6 +64,7 @@ const LibraryMenuContent = memo(
   ({
     onInsertLibraryItems,
     pendingElements,
+    sceneFiles,
     onAddToLibrary,
     setAppState,
     libraryReturnUrl,
@@ -73,6 +75,7 @@ const LibraryMenuContent = memo(
     onSelectItems,
   }: {
     pendingElements: LibraryItem["elements"];
+    sceneFiles: BinaryFiles;
     onInsertLibraryItems: (libraryItems: LibraryItems) => void;
     onAddToLibrary: () => void;
     setAppState: React.Component<any, UIAppState>["setState"];
@@ -86,36 +89,22 @@ const LibraryMenuContent = memo(
     const [libraryItemsData] = useAtom(libraryItemsAtom);
 
     const _onAddToLibrary = useCallback(
-      (elements: LibraryItem["elements"]) => {
-        const addToLibrary = async (
-          processedElements: LibraryItem["elements"],
-          libraryItems: LibraryItems,
-        ) => {
-          trackEvent("element", "addToLibrary", "ui");
-          for (const type of LIBRARY_DISABLED_TYPES) {
-            if (processedElements.some((element) => element.type === type)) {
-              return setAppState({
-                errorMessage: t(`errors.libraryElementTypeError.${type}`),
-              });
-            }
-          }
-          const nextItems: LibraryItems = [
-            {
-              status: "unpublished",
-              elements: processedElements,
-              id: randomId(),
-              created: Date.now(),
-            },
-            ...libraryItems,
-          ];
+      async (elements: LibraryItem["elements"]) => {
+        trackEvent("element", "addToLibrary", "ui");
+        try {
+          const item = createLibraryItem(elements, sceneFiles);
           onAddToLibrary();
-          library.setLibrary(nextItems).catch(() => {
-            setAppState({ errorMessage: t("alerts.errorAddingToLibrary") });
+          await library.setLibrary((items) => [item, ...items]);
+        } catch (error) {
+          setAppState({
+            errorMessage:
+              error instanceof Error
+                ? error.message
+                : t("alerts.errorAddingToLibrary"),
           });
-        };
-        addToLibrary(elements, libraryItemsData.libraryItems);
+        }
       },
-      [onAddToLibrary, library, setAppState, libraryItemsData.libraryItems],
+      [onAddToLibrary, library, setAppState, sceneFiles],
     );
 
     const libraryItems = useMemo(
@@ -150,6 +139,7 @@ const LibraryMenuContent = memo(
           onAddToLibrary={_onAddToLibrary}
           onInsertLibraryItems={onInsertLibraryItems}
           pendingElements={pendingElements}
+          pendingFiles={sceneFiles}
           id={id}
           libraryReturnUrl={libraryReturnUrl}
           theme={theme}
@@ -316,7 +306,10 @@ export const LibraryMenu = memo(() => {
 
   const onInsertLibraryItems = useCallback(
     (libraryItems: LibraryItems) => {
-      onInsertElements(distributeLibraryItemsOnSquareGrid(libraryItems));
+      onInsertElements(
+        distributeLibraryItemsOnSquareGrid(libraryItems),
+        getLibraryItemsFiles(libraryItems),
+      );
       app.focusContainer();
     },
     [onInsertElements, app],
@@ -333,6 +326,7 @@ export const LibraryMenu = memo(() => {
   return (
     <LibraryMenuContent
       pendingElements={pendingElements}
+      sceneFiles={app.files}
       onInsertLibraryItems={onInsertLibraryItems}
       onAddToLibrary={deselectItems}
       setAppState={setAppState}

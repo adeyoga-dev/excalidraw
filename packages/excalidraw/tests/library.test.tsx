@@ -7,10 +7,13 @@ import { KEYS, MIME_TYPES, ORIG_ID } from "@excalidraw/common";
 import { getCommonBoundingBox } from "@excalidraw/element";
 
 import type {
+  DataURL,
   ExcalidrawGenericElement,
+  FileId,
   NonDeleted,
 } from "@excalidraw/element/types";
 
+import { actionAddToLibrary } from "../actions/actionAddToLibrary";
 import { parseLibraryJSON } from "../data/blob";
 import { serializeLibraryAsJSON } from "../data/json";
 import { distributeLibraryItemsOnSquareGrid } from "../data/library";
@@ -145,6 +148,54 @@ describe("library", () => {
     await render(<Excalidraw />);
     await act(() => {
       return h.app.library.resetLibrary();
+    });
+  });
+
+  it("exports and reinserts a library image independently of the original scene", async () => {
+    const fileId = "library-image" as FileId;
+    const file = {
+      id: fileId,
+      mimeType: MIME_TYPES.png,
+      dataURL:
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" as DataURL,
+      created: 0,
+    };
+    const image = API.createElement({ type: "image", fileId });
+    API.setElements([image]);
+    API.setSelectedElements([image]);
+    act(() => {
+      h.app.addFiles([file]);
+    });
+    API.executeAction(actionAddToLibrary);
+
+    await waitFor(async () => {
+      const [item] = await h.app.library.getLatestLibrary();
+      expect(item?.files?.[fileId]).toEqual(file);
+    });
+
+    const exported = serializeLibraryAsJSON(
+      await h.app.library.getLatestLibrary(),
+    );
+    API.setElements([]);
+    h.app.files = {};
+    await act(async () => {
+      await h.app.library.setLibrary(parseLibraryJSON(exported));
+    });
+    const [imported] = await h.app.library.getLatestLibrary();
+    expect(imported.files?.[fileId]).toEqual(file);
+
+    await API.drop([
+      {
+        kind: "string",
+        type: MIME_TYPES.excalidrawlibIds,
+        value: JSON.stringify({ itemIds: [imported.id] }),
+      },
+    ]);
+    await waitFor(() => {
+      expect(h.elements).toEqual([
+        expect.objectContaining({ type: "image", fileId }),
+      ]);
+      expect(h.app.files[fileId]).toEqual(file);
     });
   });
 

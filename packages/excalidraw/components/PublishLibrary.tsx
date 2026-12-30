@@ -71,7 +71,7 @@ const generatePreviewImage = async (
       type: "canvas",
       data: {
         elements: item.elements,
-        files: null,
+        files: item.files ?? null,
       },
       config: {
         maxWidthOrHeight: BOX_SIZE,
@@ -140,7 +140,7 @@ const SingleLibraryItem = ({
         type: "svg",
         data: {
           elements: libItem.elements,
-          files: null,
+          files: libItem.files ?? null,
         },
         config: {
           skipInliningFonts: true,
@@ -150,7 +150,7 @@ const SingleLibraryItem = ({
       });
       node.innerHTML = svg.outerHTML;
     })();
-  }, [libItem.elements, appState]);
+  }, [libItem.elements, libItem.files, appState]);
 
   return (
     <div className="single-library-item">
